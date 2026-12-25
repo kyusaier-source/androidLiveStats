@@ -7,11 +7,13 @@ import android.net.TrafficStats;
 import android.os.BatteryManager;
 
 import java.io.BufferedReader;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.io.File;
 import java.io.FileReader;
 import java.util.Locale;
 
-/** Live device stats: battery temp, CPU temp, network speed. Never throws. */
+/** Live device stats: battery temp, CPU temp, network speed, ping. Never throws. */
 public final class Stats {
 
     private Stats() {
@@ -232,6 +234,82 @@ public final class Stats {
         lastTx = tx;
         lastAtMs = now;
         return new NetSpeed(down, up);
+    }
+
+
+    // ---- Ping (TCP connect timing, background thread, cached) ----
+
+    /**
+     * Ping state values returned by {@link #pingMs()}:
+     *   >= 0  last measured round-trip in ms
+     *   -1    no result yet (show "-- ms")
+     *   -2    last attempt timed out / unreachable (show "-- ms")
+     *
+     * Method: time a TCP connect to 8.8.8.8:53 (Google DNS, TCP open),
+     * falling back to 1.1.1.1:53 (Cloudflare) if the first fails. This
+     * needs no root and works where ICMP ping is blocked/filtered; the
+     * connect handshake is ~1 round trip, so it tracks real ping closely
+     * (usually within a few ms). Runs on a background thread; callers
+     * (1s widget tick, app preview) only read the cached value and never
+     * block. A new attempt starts at most every ~2 seconds.
+     */
+    public static final int PING_UNKNOWN = -1;
+    public static final int PING_TIMEOUT = -2;
+
+    private static volatile int cachedPingMs = PING_UNKNOWN;
+    private static volatile long lastPingStartMs = 0L;
+    private static volatile boolean pingInFlight = false;
+
+    /** Non-blocking: returns cached ping, kicks off a refresh if stale. */
+    public static int pingMs() {
+        long now = System.currentTimeMillis();
+        if (!pingInFlight && now - lastPingStartMs >= 2000L) {
+            lastPingStartMs = now;
+            pingInFlight = true;
+            Thread t = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    int result = measurePingMs();
+                    cachedPingMs = result;
+                    pingInFlight = false;
+                }
+            }, "livestats-ping");
+            t.setDaemon(true);
+            t.start();
+        }
+        return cachedPingMs;
+    }
+
+    /** Blocking measurement; background thread only. */
+    private static int measurePingMs() {
+        int ms = tcpConnectMs("8.8.8.8", 53, 1000);
+        if (ms < 0) {
+            ms = tcpConnectMs("1.1.1.1", 53, 1000);
+        }
+        return ms >= 0 ? ms : PING_TIMEOUT;
+    }
+
+    /** Milliseconds to open a TCP connection, or -1 on failure/timeout. */
+    private static int tcpConnectMs(String host, int port, int timeoutMs) {
+        Socket socket = new Socket();
+        try {
+            long start = System.nanoTime();
+            socket.connect(new InetSocketAddress(host, port), timeoutMs);
+            long elapsed = System.nanoTime() - start;
+            return (int) Math.max(1L, Math.round(elapsed / 1_000_000.0));
+        } catch (Exception e) {
+            return -1;
+        } finally {
+            try {
+                socket.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    public static String formatPing(int ms) {
+        if (ms < 0) return "-- ms";
+        return ms + " ms";
     }
 
     public static String formatMbps(double mbps) {
