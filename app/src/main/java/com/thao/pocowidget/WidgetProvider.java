@@ -18,7 +18,8 @@ import java.util.Locale;
 
 /**
  * Stats-only live widget, transparent background, 23 switchable designs.
- * Shows CPU temp, battery temp, download and upload speed, rendered as
+ * Shows CPU temp, battery temp, download/upload speed and ping (bottom
+ * strip), rendered as
  * one transparent bitmap each second. Tap opens the app (design picker).
  *
  * Refresh: AlarmManager 1s tick while at least one widget exists.
@@ -107,6 +108,11 @@ public class WidgetProvider extends AppWidgetProvider {
         f.downloadF = DesignRenderer.speedFraction(net.downMbps);
         f.uploadF = DesignRenderer.speedFraction(net.upMbps);
         f.clock = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());
+        int ping = Stats.pingMs(); // cached, non-blocking, refresh ~2s
+        f.pingMs = ping;
+        f.ping = Stats.formatPing(ping);
+        f.pingF = DesignRenderer.pingFraction(ping);
+        f.pingColor = DesignRenderer.pingColor(ping);
         return f;
     }
 
