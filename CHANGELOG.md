@@ -2,7 +2,7 @@
 
 Live stats Android widget by thao: CPU temp, battery temp, download/upload speed — live every second, transparent background.
 
-Download: https://github.com/kyusaier-source/PocoWidget/releases/latest
+Download: https://github.com/kyusaier-source/AndroidLiveStats/releases/latest
 (repo being renamed to AndroidLiveStats; old links redirect)
 
 ## v2.1.1 — 2026-12-25
