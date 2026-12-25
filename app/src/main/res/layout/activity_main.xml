@@ -76,7 +76,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Add the widget: long-press home screen → Widgets → Poco Widget → Poco Live Stats. Slide games with ▲ ▼ in the widget, tap the bubble to launch. Pick a theme above and the widget changes instantly."
+            android:text="Add the widget: long-press home screen → Widgets → Poco Widget → Poco Live Stats. Slide games up/down in the widget, tap a bubble to launch. Background is transparent — your wallpaper shows through. Pick a theme above and the widget changes instantly."
             android:textColor="#AAB6CD"
             android:textSize="14sp"
             android:lineSpacingMultiplier="1.4" />

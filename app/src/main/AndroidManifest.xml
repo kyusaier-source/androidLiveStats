@@ -26,13 +26,17 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.thao.pocowidget.TICK" />
-                <action android:name="com.thao.pocowidget.NEXT_GAME" />
-                <action android:name="com.thao.pocowidget.PREV_GAME" />
                 <action android:name="com.thao.pocowidget.LAUNCH_GAME" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- Scrollable installed-games list inside the widget. -->
+        <service
+            android:name=".GameListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 </manifest>

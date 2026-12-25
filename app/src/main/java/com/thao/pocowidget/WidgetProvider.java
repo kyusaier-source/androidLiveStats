@@ -9,37 +9,41 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.widget.RemoteViews;
 
 import java.util.List;
 
 /**
- * Compact live-stats widget, 5 switchable themes (see Themes /
- * ThemeRenderer). Whole widget rendered to a bitmap each tick;
- * transparent tap zones handle next/prev/launch.
- * Left 2x2: CPU temp / upload / battery temp / download.
- * Right: circular game bubble (installed games only), slides up/down,
- * FPS badge bottom-left, tap bubble launches game.
+ * Compact live-stats widget, transparent background, 5 switchable themes.
+ * Left 2x2: CPU temp / upload / battery temp / download, rendered into a
+ * transparent bitmap layer. Right: scrollable ListView of installed
+ * games (slide up/down natively), 3D bubble + name + small FPS per row,
+ * tap to launch.
  *
- * Refresh: AlarmManager 1s tick while at least one widget exists
- * (updatePeriodMillis minimum is 30 min, far too slow for live stats).
- * Tradeoff: small battery cost while widget is on the home screen;
- * cancelled when the last widget is removed.
+ * Scroll preservation: the 1s tick uses partiallyUpdateAppWidget with
+ * ONLY the stats bitmap, so the ListView adapter/scroll position is
+ * never touched. A full update (adapter + template) happens on widget
+ * placement/system update; notifyAppWidgetViewDataChanged only when
+ * the theme or the installed-games set actually changes.
+ *
+ * Refresh: AlarmManager 1s tick while at least one widget exists.
+ * Tradeoff: small battery cost; cancelled when last widget removed.
  */
 public class WidgetProvider extends AppWidgetProvider {
 
     static final String ACTION_TICK = "com.thao.pocowidget.TICK";
-    static final String ACTION_NEXT = "com.thao.pocowidget.NEXT_GAME";
-    static final String ACTION_PREV = "com.thao.pocowidget.PREV_GAME";
     static final String ACTION_LAUNCH = "com.thao.pocowidget.LAUNCH_GAME";
+    static final String EXTRA_PKG = "pkg";
 
     private static final String PREFS = "poco_widget";
-    private static final String KEY_INDEX = "game_index";
+    private static final String KEY_GAMES_SIG = "games_signature";
+    private static final String KEY_THEME_SIG = "theme_signature";
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        updateAll(ctx);
+        fullUpdate(ctx, mgr, ids, false);
         scheduleTick(ctx);
     }
 
@@ -58,68 +62,91 @@ public class WidgetProvider extends AppWidgetProvider {
         super.onReceive(ctx, intent);
         String action = intent.getAction();
         if (action == null) return;
-        if (ACTION_NEXT.equals(action)) {
-            moveIndex(ctx, +1); // slide down to next game
-            updateAll(ctx);
-        } else if (ACTION_PREV.equals(action)) {
-            moveIndex(ctx, -1); // slide up to previous game
-            updateAll(ctx);
-        } else if (ACTION_LAUNCH.equals(action)) {
-            launchCurrent(ctx);
+        if (ACTION_LAUNCH.equals(action)) {
+            launch(ctx, intent.getStringExtra(EXTRA_PKG));
         } else if (ACTION_TICK.equals(action)) {
-            updateAll(ctx);
+            tickUpdate(ctx);
             scheduleTick(ctx);
         }
     }
 
-    // ---- game selection ----
-
-    private static int currentIndex(Context ctx, int count) {
-        if (count <= 0) return 0;
-        int idx = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getInt(KEY_INDEX, 0);
-        idx = ((idx % count) + count) % count;
-        return idx;
-    }
-
-    private static void moveIndex(Context ctx, int delta) {
-        int count = GameCatalog.installedGames(ctx).size();
-        if (count <= 0) return;
-        int idx = currentIndex(ctx, count) + delta;
-        idx = ((idx % count) + count) % count;
-        SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-        e.putInt(KEY_INDEX, idx);
-        e.apply();
-    }
-
-    private static void launchCurrent(Context ctx) {
-        List<GameCatalog.Game> games = GameCatalog.installedGames(ctx);
-        if (games.isEmpty()) {
-            Intent i = new Intent(ctx, MainActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(i);
-            return;
+    private static void launch(Context ctx, String pkg) {
+        if (pkg != null && !pkg.isEmpty()) {
+            Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                return;
+            }
         }
-        GameCatalog.Game game = games.get(currentIndex(ctx, games.size()));
-        Intent i = GameCatalog.launchIntent(ctx, game);
-        if (i != null) ctx.startActivity(i);
+        Intent i = new Intent(ctx, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(i);
     }
 
-    // ---- rendering ----
+    // ---- updates ----
 
+    /** Full update + list refresh. Called by MainActivity on theme pick. */
     static void updateAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, WidgetProvider.class));
         if (ids == null || ids.length == 0) return;
-        RemoteViews views = buildViews(ctx);
+        fullUpdate(ctx, mgr, ids, true);
+    }
+
+    private static void fullUpdate(Context ctx, AppWidgetManager mgr,
+                                   int[] ids, boolean refreshList) {
         for (int id : ids) {
-            mgr.updateAppWidget(id, views);
+            mgr.updateAppWidget(id, buildFullViews(ctx, id));
+        }
+        if (refreshList) {
+            mgr.notifyAppWidgetViewDataChanged(ids, R.id.game_list);
+        }
+        saveSignatures(ctx);
+    }
+
+    /**
+     * 1s tick: partial update of the stats bitmap ONLY, unless the
+     * installed-games set or theme changed since last full update.
+     */
+    private static void tickUpdate(Context ctx) {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, WidgetProvider.class));
+        if (ids == null || ids.length == 0) return;
+
+        if (signaturesChanged(ctx)) {
+            fullUpdate(ctx, mgr, ids, true);
+            return;
+        }
+        RemoteViews partial = new RemoteViews(ctx.getPackageName(),
+                R.layout.widget_layout);
+        partial.setImageViewBitmap(R.id.widget_image, statsBitmap(ctx));
+        for (int id : ids) {
+            mgr.partiallyUpdateAppWidget(id, partial);
         }
     }
 
-    private static RemoteViews buildViews(Context ctx) {
+    private static RemoteViews buildFullViews(Context ctx, int widgetId) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_layout);
+        v.setImageViewBitmap(R.id.widget_image, statsBitmap(ctx));
 
+        Intent svc = new Intent(ctx, GameListService.class);
+        svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        // Unique data URI per widget so each gets its own factory.
+        svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
+        v.setRemoteAdapter(R.id.game_list, svc);
+        v.setEmptyView(R.id.game_list, R.id.game_empty);
+
+        Intent template = new Intent(ctx, WidgetProvider.class);
+        template.setAction(ACTION_LAUNCH);
+        // FLAG_MUTABLE is required so row fill-in intents can add the pkg.
+        PendingIntent pi = PendingIntent.getBroadcast(ctx, 10, template,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+        v.setPendingIntentTemplate(R.id.game_list, pi);
+        return v;
+    }
+
+    private static Bitmap statsBitmap(Context ctx) {
         Stats.CpuTemp cpu = Stats.cpuTempC(ctx);
         float batt = Stats.batteryTempC(ctx);
         Stats.NetSpeed net = Stats.netSpeed();
@@ -129,41 +156,43 @@ public class WidgetProvider extends AppWidgetProvider {
         frame.batteryTemp = Stats.formatTemp(batt);
         frame.download = Stats.formatMbps(net.downMbps);
         frame.upload = Stats.formatMbps(net.upMbps);
-
-        List<GameCatalog.Game> games = GameCatalog.installedGames(ctx);
-        frame.games = games;
-        if (!games.isEmpty()) {
-            int idx = currentIndex(ctx, games.size());
-            frame.index = idx;
-            frame.icon = GameCatalog.circularIcon(ctx, games.get(idx), 320);
-            if (games.size() > 1) {
-                int prev = (idx - 1 + games.size()) % games.size();
-                int next = (idx + 1) % games.size();
-                frame.prevIcon = GameCatalog.circularIcon(ctx, games.get(prev), 160);
-                frame.nextIcon = GameCatalog.circularIcon(ctx, games.get(next), 160);
-            }
-        }
-
-        Bitmap bmp = ThemeRenderer.render(Themes.current(ctx), frame);
-        v.setImageViewBitmap(R.id.widget_image, bmp);
-
-        v.setOnClickPendingIntent(R.id.btn_down, broadcast(ctx, ACTION_NEXT, 1));
-        v.setOnClickPendingIntent(R.id.btn_up, broadcast(ctx, ACTION_PREV, 2));
-        v.setOnClickPendingIntent(R.id.btn_launch, broadcast(ctx, ACTION_LAUNCH, 3));
-        return v;
+        return ThemeRenderer.renderBackground(Themes.current(ctx), frame);
     }
 
-    private static PendingIntent broadcast(Context ctx, String action, int code) {
-        Intent i = new Intent(ctx, WidgetProvider.class);
-        i.setAction(action);
-        return PendingIntent.getBroadcast(ctx, code, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    // ---- change detection (installed set + theme) ----
+
+    private static String gamesSignature(Context ctx) {
+        StringBuilder sb = new StringBuilder();
+        for (GameCatalog.Game g : GameCatalog.installedGames(ctx)) {
+            sb.append(g.pkg).append(';');
+        }
+        return sb.toString();
+    }
+
+    private static boolean signaturesChanged(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String savedGames = prefs.getString(KEY_GAMES_SIG, null);
+        int savedTheme = prefs.getInt(KEY_THEME_SIG, -1);
+        return savedGames == null
+                || !savedGames.equals(gamesSignature(ctx))
+                || savedTheme != Themes.current(ctx);
+    }
+
+    private static void saveSignatures(Context ctx) {
+        SharedPreferences.Editor e =
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        e.putString(KEY_GAMES_SIG, gamesSignature(ctx));
+        e.putInt(KEY_THEME_SIG, Themes.current(ctx));
+        e.apply();
     }
 
     // ---- 1s tick ----
 
     private static PendingIntent tickIntent(Context ctx) {
-        return broadcast(ctx, ACTION_TICK, 0);
+        Intent i = new Intent(ctx, WidgetProvider.class);
+        i.setAction(ACTION_TICK);
+        return PendingIntent.getBroadcast(ctx, 0, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static void scheduleTick(Context ctx) {

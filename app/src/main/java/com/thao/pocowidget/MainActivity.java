@@ -106,15 +106,10 @@ public class MainActivity extends Activity {
         frame.upload = Stats.formatMbps(net.upMbps);
         frame.games = games;
         if (!games.isEmpty()) {
-            frame.icon = GameCatalog.circularIcon(this, games.get(0), 320);
-            if (games.size() > 1) {
-                frame.prevIcon = GameCatalog.circularIcon(
-                        this, games.get(games.size() - 1), 160);
-                frame.nextIcon = GameCatalog.circularIcon(this, games.get(1), 160);
-            }
+            frame.icon = GameCatalog.iconBitmap(this, games.get(0), 256);
         }
         themePreview.setImageBitmap(
-                ThemeRenderer.render(Themes.current(this), frame));
+                ThemeRenderer.renderPreview(Themes.current(this), frame));
         if (games.isEmpty()) {
             gamesView.setText("No catalog games installed found.");
         } else {

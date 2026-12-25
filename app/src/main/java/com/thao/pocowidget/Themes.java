@@ -21,11 +21,11 @@ public final class Themes {
     };
 
     public static final String[] DESCRIPTIONS = {
-            "Original dark navy card, gold border",
-            "Frosted translucent glass, soft blue/pink gradient",
-            "Dark purple, neon pink/cyan grid, chunky square borders",
-            "Deep emerald, gold trim, serif, sparkles",
-            "Near-black teal, cyan tech frame, cut corners",
+            "Transparent glass, navy tint, gold border",
+            "Frosted translucent glass, white tint",
+            "Transparent purple glass, neon pink/cyan, square borders",
+            "Transparent emerald glass, gold trim, serif, sparkles",
+            "Transparent teal glass, cyan tech frame, cut corners",
     };
 
     private static final String PREFS = "poco_widget";

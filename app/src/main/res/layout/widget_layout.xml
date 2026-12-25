@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Whole widget is rendered to a bitmap by ThemeRenderer (5 themes);
-     transparent tap zones float on top so next/prev/launch keep working. -->
+<!-- Transparent widget: background bitmap (glass cells + live stats +
+     border) with a real scrollable game ListView over the right section.
+     Slide up/down = native list scrolling. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
 
     <ImageView
         android:id="@+id/widget_image"
@@ -17,39 +19,39 @@
         android:layout_height="match_parent"
         android:orientation="horizontal">
 
-        <!-- spacer over the 2x2 stat grid -->
+        <!-- spacer over the 2x2 stat grid (design: 692/1080 of width) -->
         <TextView
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1.72"
+            android:layout_weight="1.78"
             android:text="" />
 
-        <!-- tap zones over the game bubble section -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1">
 
-            <TextView
-                android:id="@+id/btn_launch"
-                android:layout_width="150dp"
-                android:layout_height="150dp"
-                android:layout_gravity="center"
-                android:text="" />
+            <ListView
+                android:id="@+id/game_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@android:color/transparent"
+                android:divider="@null"
+                android:dividerHeight="0dp"
+                android:scrollbars="none"
+                android:overScrollMode="never"
+                android:fadingEdge="vertical"
+                android:requiresFadingEdge="vertical" />
 
             <TextView
-                android:id="@+id/btn_up"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_gravity="top|end"
-                android:text="" />
-
-            <TextView
-                android:id="@+id/btn_down"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_gravity="bottom|end"
-                android:text="" />
+                android:id="@+id/game_empty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:text="No games found"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

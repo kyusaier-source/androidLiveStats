@@ -60,40 +60,70 @@ public final class Stats {
     }
 
     /**
-     * Prefers a real thermal-zone reading. HyperOS/SELinux may block
-     * /sys/class/thermal on some builds; then estimates from battery temp.
+     * Prefers a real thermal-zone reading, cpu-like zones first, then
+     * any sane 20-95C zone. HyperOS/SELinux may block /sys/class/thermal
+     * on some builds; then estimates from battery temp (marked ~).
+     * Also tries hwmon temp inputs as a second source.
      */
     public static CpuTemp cpuTempC(Context ctx) {
         float best = Float.NaN;
         float bestScore = -1f;
+
+        // Source 1: /sys/class/thermal/thermal_zone*/{type,temp}
         try {
-            File dir = new File("/sys/class/thermal");
-            File[] zones = dir.listFiles();
+            File[] zones = new File("/sys/class/thermal").listFiles();
             if (zones != null) {
                 for (File zone : zones) {
                     if (!zone.getName().startsWith("thermal_zone")) continue;
                     String type = readFirstLine(new File(zone, "type"));
-                    String raw = readFirstLine(new File(zone, "temp"));
-                    if (raw == null) continue;
-                    float v;
-                    try {
-                        v = Float.parseFloat(raw.trim());
-                    } catch (NumberFormatException e) {
-                        continue;
-                    }
-                    if (v > 1000f) v = v / 1000f; // millidegrees
-                    if (v < 5f || v > 110f) continue; // sane range
+                    float v = parseTemp(readFirstLine(new File(zone, "temp")));
+                    if (Float.isNaN(v)) continue;
                     float score = scoreZone(type);
-                    if (score > bestScore || (score == bestScore && (Float.isNaN(best) || v > best))) {
+                    if (score < 0f) continue; // battery/charger/etc: not CPU
+                    if (score > bestScore
+                            || (score == bestScore && (Float.isNaN(best) || v > best))) {
                         bestScore = score;
                         best = v;
                     }
                 }
             }
         } catch (Exception ignored) {
-            // fall through to estimate
+            // fall through to hwmon / estimate
         }
-        if (!Float.isNaN(best) && bestScore > 0f) {
+
+        // Source 2: /sys/class/hwmon/hwmon*/{name,temp*_input,temp*_label}
+        if (Float.isNaN(best) || bestScore < 50f) {
+            try {
+                File[] hwmons = new File("/sys/class/hwmon").listFiles();
+                if (hwmons != null) {
+                    for (File hw : hwmons) {
+                        String name = readFirstLine(new File(hw, "name"));
+                        File[] files = hw.listFiles();
+                        if (files == null) continue;
+                        for (File f : files) {
+                            String fn = f.getName();
+                            if (!fn.startsWith("temp") || !fn.endsWith("_input")) continue;
+                            String label = readFirstLine(new File(hw,
+                                    fn.replace("_input", "_label")));
+                            float v = parseTemp(readFirstLine(f));
+                            if (Float.isNaN(v)) continue;
+                            float score = Math.max(scoreZone(label), scoreZone(name));
+                            if (score < 0f) continue;
+                            if (score > bestScore
+                                    || (score == bestScore
+                                            && (Float.isNaN(best) || v > best))) {
+                                bestScore = score;
+                                best = v;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // fall through to estimate
+            }
+        }
+
+        if (!Float.isNaN(best)) {
             return new CpuTemp(best, false);
         }
         float batt = batteryTempC(ctx);
@@ -104,15 +134,49 @@ public final class Stats {
         return new CpuTemp(Float.NaN, true);
     }
 
+    /** Parse a sysfs temp (degC, decidegC or millidegC). NaN if not sane. */
+    private static float parseTemp(String raw) {
+        if (raw == null) return Float.NaN;
+        float v;
+        try {
+            v = Float.parseFloat(raw.trim());
+        } catch (NumberFormatException e) {
+            return Float.NaN;
+        }
+        if (v > 1000f) v = v / 1000f;       // millidegrees
+        else if (v > 150f) v = v / 10f;     // decidegrees
+        if (v < 20f || v > 95f) return Float.NaN; // sane CPU range
+        return v;
+    }
+
+    /**
+     * Higher = more CPU-like. Negative = definitely not CPU (skip).
+     * Unknown-but-sane zones score low but are still accepted, so any
+     * readable zone beats the battery estimate.
+     */
     private static float scoreZone(String type) {
-        if (type == null) return 0f;
-        String t = type.toLowerCase(Locale.US);
-        if (t.contains("cpu")) return 5f;
-        if (t.contains("soc")) return 4f;
-        if (t.contains("mtk") || t.contains("tsens") || t.contains("ap")) return 3f;
-        if (t.contains("gpu")) return 2f;
-        if (t.contains("battery") || t.contains("batt")) return 0f;
-        return 1f;
+        if (type == null) return 10f;
+        String t = type.toLowerCase(Locale.US).trim();
+        // Not CPU: skip outright.
+        if (t.contains("battery") || t.contains("batt") || t.contains("charger")
+                || t.contains("usb") || t.contains("pmic") || t.contains("wifi")
+                || t.contains("wlan") || t.contains("nfc") || t.contains("flash")
+                || t.contains("camera") || t.contains("skin") || t.contains("xo")
+                || t.contains("pa_") || t.contains("_pa") || t.equals("pa")) {
+            return -1f;
+        }
+        if (t.contains("cpu")) return 100f;          // cpu, cpu0, mtktscpu...
+        if (t.contains("cluster")) return 95f;       // cluster0/1 (big/little)
+        if (t.contains("core")) return 90f;
+        if (t.contains("mtkts")) return 85f;         // MediaTek thermal sensors
+        if (t.contains("soc")) return 80f;
+        if (t.contains("tsens")) return 75f;
+        if (t.equals("ap") || t.startsWith("ap-") || t.startsWith("ap_")
+                || t.contains("-ap") || t.contains("_ap")) return 70f; // app processor
+        if (t.contains("mtk")) return 60f;
+        if (t.contains("gpu")) return 40f;
+        if (t.contains("ddr") || t.contains("mem")) return 30f;
+        return 10f; // unknown but sane: still better than estimating
     }
 
     private static String readFirstLine(File f) {

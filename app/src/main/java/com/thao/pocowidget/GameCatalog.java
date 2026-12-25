@@ -5,10 +5,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
 import java.util.ArrayList;
@@ -76,22 +72,27 @@ public final class GameCatalog {
         return i;
     }
 
-    /** Real app icon, circular-cropped for the bubble. Null on failure. */
-    public static Bitmap circularIcon(Context ctx, Game game, int sizePx) {
+    /**
+     * Real app icon at its ORIGINAL aspect ratio, fitted whole inside a
+     * sizePx box. Never stretched/cropped/zoomed (v2 stretched Minecraft;
+     * thao flagged it). ThemeRenderer pads it inside the 3D bubble.
+     */
+    public static Bitmap iconBitmap(Context ctx, Game game, int sizePx) {
         try {
             Drawable d = ctx.getPackageManager().getApplicationIcon(game.pkg);
-            Bitmap src = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(src);
-            d.setBounds(0, 0, sizePx, sizePx);
+            int iw = d.getIntrinsicWidth();
+            int ih = d.getIntrinsicHeight();
+            if (iw <= 0 || ih <= 0) {
+                iw = sizePx;
+                ih = sizePx;
+            }
+            float scale = Math.min(sizePx / (float) iw, sizePx / (float) ih);
+            int w = Math.max(1, Math.round(iw * scale));
+            int h = Math.max(1, Math.round(ih * scale));
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            d.setBounds(0, 0, w, h);
             d.draw(c);
-
-            Bitmap out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888);
-            Canvas oc = new Canvas(out);
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            oc.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, paint);
-            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
-            oc.drawBitmap(src, new Rect(0, 0, sizePx, sizePx),
-                    new Rect(0, 0, sizePx, sizePx), paint);
             return out;
         } catch (Exception e) {
             return null;
