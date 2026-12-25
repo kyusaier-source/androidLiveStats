@@ -1,6 +1,6 @@
 # LiveStats
 
-## ⬇️ [Download LiveStats APK](https://github.com/kyusaier-source/PocoWidget/releases/latest)
+## ⬇️ [Download LiveStats APK](https://github.com/kyusaier-source/AndroidLiveStats/releases/latest)
 
 Tap **Download** above → on the release page tap **`app-debug.apk`** → install. Done.
 
