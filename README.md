@@ -16,6 +16,8 @@ transparent (v2.1.1).
 - Battery temperature (real sensor)
 - Download speed
 - Upload speed
+- Ping (bottom strip on every design; green <50 ms, yellow 50–120 ms,
+  red >120 ms)
 
 ## 23 switchable designs
 
@@ -67,10 +69,18 @@ with a live preview on a gradient card.
   both; then it estimates from battery temp and marks the value `~`.
   Battery temp and speeds work on every Android phone.
 - **Speeds** are device-wide TrafficStats deltas, updated each second.
+- **Ping** times a TCP connection to 8.8.8.8:53 (fallback 1.1.1.1:53)
+  about every 2 seconds on a background thread — close to real ICMP
+  ping, no root needed. Shows `-- ms` until the first result or if the
+  network is unreachable. This is why the app declares the **INTERNET**
+  permission (a normal, auto-granted permission): that connection is
+  the only network traffic the app makes. Nothing is collected, stored
+  or sent anywhere — Play data safety: collects no data.
 - **Battery:** the 1-second refresh uses an alarm while the widget is
   placed; small cost, cancelled when the widget is removed.
 - Bars/levels: temps scale to 80°C, speeds log-scale to 50 Mbps.
-- Debug APK, sideload only (not Play Store). No special permissions.
+- Debug APK, sideload only (not Play Store). Only permission: INTERNET
+  (for ping, see above).
 - Launcher icons live in the repo as `icons/*.png.b64` text files
   (the push tool is text-only); the build workflow decodes them into
   `res/mipmap-*/` before compiling.
