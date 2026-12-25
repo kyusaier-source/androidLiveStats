@@ -1,5 +1,10 @@
-# LiveStats v2.1.1
+# LiveStats
 
+## ⬇️ [Download LiveStats APK](https://github.com/kyusaier-source/PocoWidget/releases/latest)
+
+Tap **Download** above → on the release page tap **`app-debug.apk`** → install. Done.
+
+---
 Live stats home-screen widget for Android in general — any phone, not
 just one model. Stats only. Transparent background in every design,
 so your wallpaper shows through. Designs scale evenly to your
