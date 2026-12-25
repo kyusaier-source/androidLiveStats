@@ -23,6 +23,11 @@ import java.util.Random;
  *
  * Stat order everywhere (matching previews):
  *   0 CPU temp, 1 upload, 2 battery temp, 3 download.
+ *
+ * Ping (v2.2.0, thao's option B): the design area is scaled uniformly
+ * into the top 460 of the 540 design height, and ping gets its own
+ * strip row at the bottom (divider + "PING" label + value), drawn by
+ * the render() wrapper so all 23 designs get it unchanged.
  */
 public final class DesignRenderer {
 
@@ -31,6 +36,8 @@ public final class DesignRenderer {
 
     public static final int DESIGN_W = 900;
     public static final int DESIGN_H = 540;
+    /** Design area height; bottom 80px of design space is the ping strip. */
+    public static final int DESIGN_AREA_H = 460;
     private static final int BITMAP_W = 810;
     private static final int BITMAP_H = 486;
 
@@ -44,6 +51,18 @@ public final class DesignRenderer {
         public float cpuF, uploadF, batteryF, downloadF;
         /** Wall clock "HH:MM:SS" for the VHS design. */
         public String clock = "0:00:00";
+        /** Ping display string, e.g. "23 ms" or "-- ms". */
+        public String ping = "-- ms";
+        /** Raw ping ms; -1 unknown, -2 timeout (see Stats). */
+        public int pingMs = -1;
+        /**
+         * Ping fraction 0..1 where LOWER ping = FULLER:
+         * clamp(1 - ms/300). 0ms -> 1.0, 150ms -> 0.5, 300ms+ -> 0.
+         * Unknown/timeout -> 0.
+         */
+        public float pingF;
+        /** Ping color: green <50ms, yellow 50-120ms, red >120ms. */
+        public int pingColor = Color.argb(200, 255, 255, 255);
 
         String value(int i) {
             switch (i) {
@@ -105,6 +124,13 @@ public final class DesignRenderer {
                 (targetH - DESIGN_H * scale) / 2f);
         c.scale(scale, scale);
         // Transparent: no background fill at all.
+        // Reserve the bottom strip for ping: scale the design uniformly
+        // into the top DESIGN_AREA_H (460) of the 540 height, centered
+        // horizontally. Individual design methods are unchanged.
+        c.save();
+        float areaScale = (float) DESIGN_AREA_H / DESIGN_H;
+        c.translate((DESIGN_W - DESIGN_W * areaScale) / 2f, 0f);
+        c.scale(areaScale, areaScale);
         switch (designId) {
             case 0: minimal(c, f); break;
             case 1: stacked(c, f); break;
@@ -131,6 +157,8 @@ public final class DesignRenderer {
             case 22: thinList(c, f); break;
             default: minimal(c, f); break;
         }
+        c.restore();
+        drawPingStrip(c, f);
         return bmp;
     }
 
@@ -200,6 +228,37 @@ public final class DesignRenderer {
         if (mbps <= 0) return 0f;
         double v = Math.log10(1.0 + mbps) / Math.log10(51.0);
         return clamp01((float) v);
+    }
+
+    /** Ping fraction: lower ping = fuller. clamp(1 - ms/300). */
+    public static float pingFraction(int ms) {
+        if (ms < 0) return 0f;
+        return clamp01(1f - ms / 300f);
+    }
+
+    /** Green <50ms, yellow 50-120ms, red >120ms, pale if unknown. */
+    public static int pingColor(int ms) {
+        if (ms < 0) return Color.argb(200, 255, 255, 255);
+        if (ms < 50) return Color.rgb(150, 255, 200);
+        if (ms <= 120) return Color.rgb(255, 220, 120);
+        return Color.rgb(255, 120, 110);
+    }
+
+    /**
+     * Bottom ping strip (preview option B): thin divider, "PING" label
+     * left, big bold value right, both in the ping color. The divider's
+     * colored segment length shows pingF (fuller = lower ping).
+     */
+    private static void drawPingStrip(Canvas c, Frame f) {
+        float dividerY = DESIGN_AREA_H + 14f;   // 474
+        line(c, 60, dividerY, DESIGN_W - 60, dividerY,
+                Color.argb(160, 255, 255, 255), 3f);
+        if (f.pingF > 0f) {
+            line(c, 60, dividerY, 60 + (DESIGN_W - 120) * f.pingF, dividerY,
+                    f.pingColor, 3f);
+        }
+        left(c, "PING", 60, dividerY + 16f, 24f, f.pingColor, BOLD);
+        right(c, f.ping, DESIGN_W - 60, dividerY + 6f, 52f, f.pingColor, BOLD);
     }
 
     private static final float[][] POS2X2 = {
