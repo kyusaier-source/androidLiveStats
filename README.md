@@ -1,8 +1,10 @@
-# LiveStats v2.1
+# LiveStats v2.1.1
 
 Live stats home-screen widget for Android in general — any phone, not
 just one model. Stats only. Transparent background in every design,
-so your wallpaper shows through.
+so your wallpaper shows through. Designs scale evenly to your
+widget size and never stretch — resize freely, extra space stays
+transparent (v2.1.1).
 
 **Live, updating every 1 second:**
 - CPU temperature (thermal zones; `~` estimate if your phone blocks them)
