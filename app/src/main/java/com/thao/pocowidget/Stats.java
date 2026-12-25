@@ -1,0 +1,183 @@
+package com.thao.pocowidget;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.TrafficStats;
+import android.os.BatteryManager;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.util.Locale;
+
+/** Live device stats: battery temp, CPU temp, network speed. Never throws. */
+public final class Stats {
+
+    private Stats() {
+    }
+
+    // ---- Battery temperature (real sensor) ----
+
+    /** Degrees Celsius, or NaN if unavailable. */
+    public static float batteryTempC(Context ctx) {
+        try {
+            Intent i = ctx.registerReceiver(null,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return Float.NaN;
+            int tenths = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+            if (tenths == Integer.MIN_VALUE) return Float.NaN;
+            return tenths / 10f;
+        } catch (Exception e) {
+            return Float.NaN;
+        }
+    }
+
+    public static int batteryPercent(Context ctx) {
+        try {
+            Intent i = ctx.registerReceiver(null,
+                    new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return -1;
+            int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            if (level < 0 || scale <= 0) return -1;
+            return Math.round(level * 100f / scale);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    // ---- CPU temperature (thermal zones, estimate fallback) ----
+
+    public static final class CpuTemp {
+        public final float celsius;
+        public final boolean estimated;
+
+        CpuTemp(float celsius, boolean estimated) {
+            this.celsius = celsius;
+            this.estimated = estimated;
+        }
+    }
+
+    /**
+     * Prefers a real thermal-zone reading. HyperOS/SELinux may block
+     * /sys/class/thermal on some builds; then estimates from battery temp.
+     */
+    public static CpuTemp cpuTempC(Context ctx) {
+        float best = Float.NaN;
+        float bestScore = -1f;
+        try {
+            File dir = new File("/sys/class/thermal");
+            File[] zones = dir.listFiles();
+            if (zones != null) {
+                for (File zone : zones) {
+                    if (!zone.getName().startsWith("thermal_zone")) continue;
+                    String type = readFirstLine(new File(zone, "type"));
+                    String raw = readFirstLine(new File(zone, "temp"));
+                    if (raw == null) continue;
+                    float v;
+                    try {
+                        v = Float.parseFloat(raw.trim());
+                    } catch (NumberFormatException e) {
+                        continue;
+                    }
+                    if (v > 1000f) v = v / 1000f; // millidegrees
+                    if (v < 5f || v > 110f) continue; // sane range
+                    float score = scoreZone(type);
+                    if (score > bestScore || (score == bestScore && (Float.isNaN(best) || v > best))) {
+                        bestScore = score;
+                        best = v;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // fall through to estimate
+        }
+        if (!Float.isNaN(best) && bestScore > 0f) {
+            return new CpuTemp(best, false);
+        }
+        float batt = batteryTempC(ctx);
+        if (!Float.isNaN(batt)) {
+            // Rough estimate: SoC runs hotter than battery under load.
+            return new CpuTemp(batt + 14f, true);
+        }
+        return new CpuTemp(Float.NaN, true);
+    }
+
+    private static float scoreZone(String type) {
+        if (type == null) return 0f;
+        String t = type.toLowerCase(Locale.US);
+        if (t.contains("cpu")) return 5f;
+        if (t.contains("soc")) return 4f;
+        if (t.contains("mtk") || t.contains("tsens") || t.contains("ap")) return 3f;
+        if (t.contains("gpu")) return 2f;
+        if (t.contains("battery") || t.contains("batt")) return 0f;
+        return 1f;
+    }
+
+    private static String readFirstLine(File f) {
+        BufferedReader r = null;
+        try {
+            r = new BufferedReader(new FileReader(f));
+            return r.readLine();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    // ---- Network speed (TrafficStats deltas) ----
+
+    private static long lastRx = -1L;
+    private static long lastTx = -1L;
+    private static long lastAtMs = 0L;
+
+    public static final class NetSpeed {
+        public final double downMbps;
+        public final double upMbps;
+
+        NetSpeed(double downMbps, double upMbps) {
+            this.downMbps = downMbps;
+            this.upMbps = upMbps;
+        }
+    }
+
+    public static synchronized NetSpeed netSpeed() {
+        long rx = TrafficStats.getTotalRxBytes();
+        long tx = TrafficStats.getTotalTxBytes();
+        long now = System.currentTimeMillis();
+        if (rx == TrafficStats.UNSUPPORTED || tx == TrafficStats.UNSUPPORTED) {
+            return new NetSpeed(0, 0);
+        }
+        if (lastRx < 0 || now <= lastAtMs) {
+            lastRx = rx;
+            lastTx = tx;
+            lastAtMs = now;
+            return new NetSpeed(0, 0);
+        }
+        double secs = (now - lastAtMs) / 1000.0;
+        double down = Math.max(0, rx - lastRx) * 8.0 / secs / 1_000_000.0;
+        double up = Math.max(0, tx - lastTx) * 8.0 / secs / 1_000_000.0;
+        lastRx = rx;
+        lastTx = tx;
+        lastAtMs = now;
+        return new NetSpeed(down, up);
+    }
+
+    public static String formatMbps(double mbps) {
+        if (mbps < 0.1) return String.format(Locale.US, "%.0f Kbps", mbps * 1000);
+        if (mbps < 10) return String.format(Locale.US, "%.1f Mbps", mbps);
+        return String.format(Locale.US, "%.0f Mbps", mbps);
+    }
+
+    public static String formatTemp(float c) {
+        if (Float.isNaN(c)) return "--.-°C";
+        return String.format(Locale.US, "%.1f°C", c);
+    }
+}
