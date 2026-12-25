@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Transparent widget: background bitmap (glass cells + live stats +
-     border) with a real scrollable game ListView over the right section.
-     Slide up/down = native list scrolling. -->
+<!-- Stats-only transparent widget: one full-size ImageView holding the
+     rendered design bitmap (alpha background, wallpaper shows through).
+     Tap opens the app design picker. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,46 +12,5 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:contentDescription="Poco live stats widget" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal">
-
-        <!-- spacer over the 2x2 stat grid (design: 692/1080 of width) -->
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1.78"
-            android:text="" />
-
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1">
-
-            <ListView
-                android:id="@+id/game_list"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@android:color/transparent"
-                android:divider="@null"
-                android:dividerHeight="0dp"
-                android:scrollbars="none"
-                android:overScrollMode="never"
-                android:fadingEdge="vertical"
-                android:requiresFadingEdge="vertical" />
-
-            <TextView
-                android:id="@+id/game_empty"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="No games found"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:visibility="gone" />
-        </FrameLayout>
-    </LinearLayout>
+        android:contentDescription="LiveStats widget" />
 </FrameLayout>

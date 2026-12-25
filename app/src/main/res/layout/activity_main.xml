@@ -1,84 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Locked LiveStats UI: white, light title, big rounded gradient
+     preview card, design name + counter, dot indicator. No arrows,
+     buttons or chips - swipe left/right to change design. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0A0C14">
+    android:background="#FAFAFC"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingLeft="28dp"
+    android:paddingRight="28dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="48dp"
+        android:fontFamily="sans-serif-light"
+        android:text="LiveStats"
+        android:textColor="#181C2C"
+        android:textSize="40sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="live · transparent · yours"
+        android:textColor="#969EB4"
+        android:textSize="15sp" />
+
+    <ImageView
+        android:id="@+id/design_preview"
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        android:layout_marginTop="36dp"
+        android:background="@drawable/preview_card"
+        android:contentDescription="Widget design preview, swipe to change"
+        android:elevation="12dp"
+        android:scaleType="fitXY" />
+
+    <TextView
+        android:id="@+id/design_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:textColor="#181C2C"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/design_counter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="#969EB4"
+        android:textSize="15sp" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:id="@+id/design_dots"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="20dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="POCO X7 PRO • LIVE"
-            android:textColor="#FFD26E"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/main_stats"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Loading…"
-            android:textColor="#E1E8F5"
-            android:textSize="17sp"
-            android:lineSpacingMultiplier="1.5" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="INSTALLED GAMES — FPS PREDICTION"
-            android:textColor="#FFD26E"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/main_games"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text=""
-            android:textColor="#E1E8F5"
-            android:textSize="16sp"
-            android:lineSpacingMultiplier="1.5" />
-
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:text="WIDGET THEME"
-            android:textColor="#FFD26E"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <ImageView
-            android:id="@+id/theme_preview"
-            android:layout_width="match_parent"
-            android:layout_height="160dp"
-            android:layout_marginTop="12dp"
-            android:scaleType="fitXY"
-            android:contentDescription="Widget theme preview" />
-
-        <RadioGroup
-            android:id="@+id/theme_picker"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Add the widget: long-press home screen → Widgets → Poco Widget → Poco Live Stats. Slide games up/down in the widget, tap a bubble to launch. Background is transparent — your wallpaper shows through. Pick a theme above and the widget changes instantly."
-            android:textColor="#AAB6CD"
-            android:textSize="14sp"
-            android:lineSpacingMultiplier="1.4" />
-    </LinearLayout>
-</ScrollView>
+        android:layout_marginTop="22dp"
+        android:gravity="center"
+        android:orientation="horizontal" />
+</LinearLayout>
