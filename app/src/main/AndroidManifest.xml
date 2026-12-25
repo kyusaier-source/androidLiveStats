@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No special permissions: stats come from BatteryManager,
-         TrafficStats and (when readable) thermal sysfs. -->
+    <!-- INTERNET (normal permission, auto-granted) is only for the ping
+         stat: a TCP connect to 8.8.8.8:53 / 1.1.1.1:53 every ~2s.
+         No data is collected or sent anywhere else. Other stats come
+         from BatteryManager, TrafficStats and thermal sysfs. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:label="@string/app_name"
