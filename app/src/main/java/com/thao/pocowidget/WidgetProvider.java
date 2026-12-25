@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.widget.RemoteViews;
 
@@ -31,6 +32,13 @@ public class WidgetProvider extends AppWidgetProvider {
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
         updateWidgets(ctx, mgr, ids);
         scheduleTick(ctx);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr,
+                                          int id, Bundle newOptions) {
+        // Resized: re-render at the new aspect right away (no stretch).
+        updateWidgets(ctx, mgr, new int[]{id});
     }
 
     @Override
@@ -66,8 +74,11 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     private static void updateWidgets(Context ctx, AppWidgetManager mgr, int[] ids) {
-        Bitmap bmp = statsBitmap(ctx);
+        int design = Designs.current(ctx);
+        DesignRenderer.Frame frame = currentFrame(ctx);
         for (int id : ids) {
+            int[] size = bitmapSizeFor(mgr, id);
+            Bitmap bmp = DesignRenderer.render(design, frame, size[0], size[1]);
             RemoteViews v = new RemoteViews(ctx.getPackageName(),
                     R.layout.widget_layout);
             v.setImageViewBitmap(R.id.widget_image, bmp);
@@ -99,8 +110,39 @@ public class WidgetProvider extends AppWidgetProvider {
         return f;
     }
 
-    private static Bitmap statsBitmap(Context ctx) {
-        return DesignRenderer.render(Designs.current(ctx), currentFrame(ctx));
+    /**
+     * Bitmap size matching this widget instance's aspect ratio, from the
+     * launcher-reported options (portrait: minWidth x maxHeight). Falls
+     * back to 810x486 when options are missing. Width clamped 540..1080,
+     * total pixels capped ~1.2M to stay binder-friendly on the 1s tick.
+     */
+    private static int[] bitmapSizeFor(AppWidgetManager mgr, int id) {
+        try {
+            Bundle o = mgr.getAppWidgetOptions(id);
+            int wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            int hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+            if (wDp <= 0) {
+                wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+            }
+            if (hDp <= 0) {
+                hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+            }
+            if (wDp > 0 && hDp > 0) {
+                float aspect = (float) hDp / wDp;
+                int w = Math.max(540, Math.min(1080, wDp * 2));
+                int h = Math.max(200, Math.round(w * aspect));
+                long px = (long) w * h;
+                if (px > 1200000L) {
+                    double k = Math.sqrt(1200000.0 / px);
+                    w = Math.max(320, (int) (w * k));
+                    h = Math.max(160, (int) (h * k));
+                }
+                return new int[]{w, h};
+            }
+        } catch (Exception ignored) {
+            // fall through to default size
+        }
+        return new int[]{810, 486};
     }
 
     // ---- 1s tick ----

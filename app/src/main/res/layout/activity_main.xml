@@ -37,7 +37,7 @@
         android:background="@drawable/preview_card"
         android:contentDescription="Widget design preview, swipe to change"
         android:elevation="12dp"
-        android:scaleType="fitXY" />
+        android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/design_name"

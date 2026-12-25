@@ -15,7 +15,7 @@ import java.util.Random;
  * Renders the 23 stats-only widget designs into a transparent bitmap.
  *
  * Design space is 900x540 (matching thao's preview PNGs); the bitmap is
- * rendered at 810x486 to stay comfortable with RemoteViews/binder limits
+ * rendered at up to ~1080px wide (810x486 default) for RemoteViews limits
  * on the 1-second tick. Background is fully transparent in every design:
  * the wallpaper shows through, only text and design elements are drawn,
  * with soft shadows for readability. The only "objects" are the potion
@@ -85,9 +85,25 @@ public final class DesignRenderer {
             Typeface.create("sans-serif-condensed", Typeface.BOLD);
 
     public static Bitmap render(int designId, Frame f) {
-        Bitmap bmp = Bitmap.createBitmap(BITMAP_W, BITMAP_H, Bitmap.Config.ARGB_8888);
+        return render(designId, f, BITMAP_W, BITMAP_H);
+    }
+
+    /**
+     * Render into a bitmap of the widget's own aspect ratio. The design
+     * is scaled UNIFORMLY (never stretched) and centered; any leftover
+     * space stays transparent, so a wide/tall widget letterboxes the
+     * design instead of pulling the text sideways.
+     */
+    public static Bitmap render(int designId, Frame f, int targetW, int targetH) {
+        if (targetW <= 0) targetW = BITMAP_W;
+        if (targetH <= 0) targetH = BITMAP_H;
+        Bitmap bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
-        c.scale((float) BITMAP_W / DESIGN_W, (float) BITMAP_H / DESIGN_H);
+        float scale = Math.min((float) targetW / DESIGN_W,
+                (float) targetH / DESIGN_H);
+        c.translate((targetW - DESIGN_W * scale) / 2f,
+                (targetH - DESIGN_H * scale) / 2f);
+        c.scale(scale, scale);
         // Transparent: no background fill at all.
         switch (designId) {
             case 0: minimal(c, f); break;
