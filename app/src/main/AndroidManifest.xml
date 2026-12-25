@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Needed on Android 11+ to see which games are installed.
-         This app is sideloaded (not Play Store), so Play policy does not apply. -->
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- No special permissions: stats come from BatteryManager,
+         TrafficStats and (when readable) thermal sysfs. -->
 
     <application
-        android:label="Poco Widget"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="true">
 
         <activity
@@ -22,21 +23,14 @@
         <receiver
             android:name=".WidgetProvider"
             android:exported="true"
-            android:label="Poco Live Stats">
+            android:label="LiveStats">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.thao.pocowidget.TICK" />
-                <action android:name="com.thao.pocowidget.LAUNCH_GAME" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
-
-        <!-- Scrollable installed-games list inside the widget. -->
-        <service
-            android:name=".GameListService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 </manifest>
