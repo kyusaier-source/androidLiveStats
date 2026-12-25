@@ -1,9 +1,15 @@
 # LiveStats Changelog
 
-Live stats Android widget by thao: CPU temp, battery temp, download/upload speed — live every second, transparent background.
+Live stats Android widget by thao: CPU temp, battery temp, download/upload speed, ping — live every second, transparent background.
 
 Download: https://github.com/kyusaier-source/AndroidLiveStats/releases/latest
 (repo being renamed to AndroidLiveStats; old links redirect)
+
+## v2.2.0 — 2026-12-25
+- **Ping stat added** (thao's option B): every design keeps its layout in the top area, ping gets its own strip row at the bottom — divider, "PING" label, big value.
+- Real ping via TCP connect timing to 8.8.8.8:53 (fallback 1.1.1.1:53), refreshed ~every 2s on a background thread; `-- ms` before first result / when unreachable.
+- Ping color: green <50 ms, yellow 50–120 ms, red >120 ms. Divider segment shows quality (fuller = lower ping).
+- New INTERNET permission (normal/auto-granted) — only for the ping connection; no data collected or sent anywhere else.
 
 ## v2.1.1 — 2026-12-25
 - Fixed widget stretching: designs now scale uniformly to your widget size with transparent padding, never pulled sideways. Resize re-renders instantly.
